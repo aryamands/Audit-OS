@@ -1,0 +1,34 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//c/Users/hp/.claude/projects/c--Users-hp-OneDrive---Shri-Vile-Parle-Kelavani-Mandal-Documents-Audit-OS/**)",
+      "Bash(npm --version)",
+      "Bash(npm install *)",
+      "Bash(npm run *)",
+      "Bash(pg_isready)",
+      "Bash(psql --version)",
+      "Bash(redis-cli ping *)",
+      "Bash(where redis-server *)",
+      "Bash(npx prisma *)",
+      "Bash(npx tsc *)",
+      "Bash(xcopy /s /e /y \"c:\\\\Users\\\\hp\\\\OneDrive - Shri Vile Parle Kelavani Mandal\\\\Documents\\\\Audit OS\\\\auditOS\\\\node_modules\\\\.prisma\\\\client\" \"c:\\\\Users\\\\hp\\\\OneDrive - Shri Vile Parle Kelavani Mandal\\\\Documents\\\\Audit OS\\\\auditOS\\\\server\\\\node_modules\\\\.prisma\\\\client\\\\\" 2>&1 | tail -3)",
+      "Bash(netstat -ano)",
+      "Bash(taskkill /PID 18948 /F)",
+      "Bash(cmd /c \"taskkill /PID 18948 /F\")",
+      "Bash(cmd /c \"taskkill /PID 18948 /F 2>&1\")",
+      "Bash(powershell -Command \"Stop-Process -Id 18948 -Force\")",
+      "Bash(awk '{print $5}')",
+      "Bash(xargs -I{} powershell -Command \"Stop-Process -Id {} -Force -ErrorAction SilentlyContinue\")",
+      "Bash(powershell -Command \"Stop-Process -Id 27200 -Force\")",
+      "Read(//tmp/**)",
+      "Bash(npx ts-node *)",
+      "Bash(xargs -I{} powershell -Command \"Stop-Process -Id {} -Force\")",
+      "Bash(powershell -Command \"Stop-Process -Id 27024 -Force; Stop-Process -Id 18728 -Force\")",
+      "Bash(powershell -Command \"Stop-Process -Id 28976 -Force\")",
+      "Bash(curl -s http://localhost:4000/api/auth/demo-users)"
+    ],
+    "additionalDirectories": [
+      "c:\\Users\\hp\\.claude\\projects\\c--Users-hp-OneDrive---Shri-Vile-Parle-Kelavani-Mandal-Documents-Audit-OS"
+    ]
+  }
+}

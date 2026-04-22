@@ -1,0 +1,28 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #F4F6FB; }
+
+.badge {
+  @apply inline-flex items-center px-2 py-0.5 rounded-[4px] text-[10.5px] font-medium;
+}
+
+.btn-primary {
+  @apply bg-[#00338D] text-white px-4 py-2 rounded text-sm font-medium hover:bg-blue-900 transition-colors cursor-pointer;
+}
+.btn-secondary {
+  @apply border border-[#CCCCCC] text-gray-700 px-4 py-2 rounded text-sm font-medium hover:bg-gray-50 transition-colors cursor-pointer;
+}
+
+.card {
+  @apply bg-white rounded-xl border border-[#E5EAF2] shadow-sm;
+}
+
+.form-label {
+  @apply block text-[11px] font-medium text-gray-600 mb-1;
+}
+.form-input {
+  @apply w-full border border-[#CCCCCC] rounded px-3 py-2 text-sm focus:outline-none focus:border-[#00338D];
+}

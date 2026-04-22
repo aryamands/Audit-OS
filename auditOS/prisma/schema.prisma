@@ -1,0 +1,472 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ───────────────────────────────────────────────────────────────────
+
+enum GlobalRole {
+  AUDITOR
+  MANAGER
+  PARTNER
+  ADMIN
+}
+
+enum PoolRole {
+  AUDITOR
+  MANAGER
+  PARTNER
+  CLIENT
+}
+
+enum EngagementStatus {
+  ACTIVE
+  UNDER_REVIEW
+  CLOSED
+  READY_FOR_EXTERNAL_AUDIT
+}
+
+enum ControlStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLIANT
+  PARTIAL
+  NON_COMPLIANT
+  NOT_APPLICABLE
+}
+
+enum Severity {
+  ADVISORY
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum EvidenceStatus {
+  PENDING
+  ACCEPTED
+  QUERIED
+  SUPERSEDED
+}
+
+enum ReqStatus {
+  REQUESTED
+  RECEIVED
+  NOT_APPLICABLE
+  OVERDUE
+}
+
+enum RiskType {
+  ASSET_BASED
+  PROCESS_BASED
+}
+
+enum RiskTreatment {
+  MITIGATE
+  ACCEPT
+  TRANSFER
+  AVOID
+}
+
+enum RiskStatus {
+  OPEN
+  IN_TREATMENT
+  CLOSED
+  ACCEPTED
+}
+
+enum PolicyStatus {
+  NOT_STARTED
+  DRAFT
+  UNDER_REVIEW
+  APPROVED
+  ISSUED
+}
+
+enum NCRSeverity {
+  MAJOR
+  MINOR
+  OBSERVATION
+}
+
+enum NCRStatus {
+  OPEN
+  IN_PROGRESS
+  CLOSED
+  VERIFIED
+}
+
+// ─── Users ────────────────────────────────────────────────────────────────────
+
+model User {
+  id        String     @id @default(cuid())
+  email     String     @unique
+  name      String
+  adGroup   String
+  role      GlobalRole
+  createdAt DateTime   @default(now())
+
+  pools            EngagementPool[]
+  controlResponses ControlResponse[]
+  evidenceUploads  Evidence[]
+  flagsRaised      Flag[]
+  approvals        PhaseApproval[]
+  insights         KBInsight[]
+  auditLogs        AuditLogEntry[]
+  policies         PolicyDocument[]
+  ncrs             NCR[]
+}
+
+// ─── Engagement ───────────────────────────────────────────────────────────────
+
+model Engagement {
+  id               String           @id @default(cuid())
+  clientName       String
+  engagementCode   String           @unique
+  frameworks       String[]
+  startDate        DateTime
+  targetDate       DateTime
+  targetCertDate   DateTime?
+  currentPhase     Int              @default(1)
+  status           EngagementStatus @default(ACTIVE)
+  createdBy        String
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  pools            EngagementPool[]
+  techStack        TechStackEntry[]
+  controlResponses ControlResponse[]
+  evidence         Evidence[]
+  flags            Flag[]
+  phaseApprovals   PhaseApproval[]
+  riskItems        RiskItem[]
+  policies         PolicyDocument[]
+  ncrs             NCR[]
+  clientTokens     ClientToken[]
+  auditLogs        AuditLogEntry[]
+}
+
+model EngagementPool {
+  id           String   @id @default(cuid())
+  engagementId String
+  userId       String
+  role         PoolRole
+  addedAt      DateTime @default(now())
+
+  engagement Engagement @relation(fields: [engagementId], references: [id])
+  user       User       @relation(fields: [userId], references: [id])
+
+  @@unique([engagementId, userId])
+}
+
+// ─── Tech Stack ───────────────────────────────────────────────────────────────
+
+model TechStackEntry {
+  id           String  @id @default(cuid())
+  engagementId String
+  category     String  // OS/Cloud/IAM/SIEM/Endpoint/Network/Backup/Other
+  toolName     String
+  version      String?
+  notes        String?
+
+  engagement Engagement @relation(fields: [engagementId], references: [id])
+}
+
+// ─── Controls ─────────────────────────────────────────────────────────────────
+
+model Control {
+  id          String  @id @default(cuid())
+  framework   String
+  clauseRef   String
+  section     String
+  controlName String
+  description String  // Full ISO requirement text
+  newIn2022   Boolean @default(false)
+  hasDeepTest Boolean @default(false)
+  sortOrder   Int
+
+  responses        ControlResponse[]
+  evidence         Evidence[]
+  flags            Flag[]
+  insights         KBInsight[]
+  requirements     ControlRequirement[]
+  techMappings     TechControlMapping[]
+  dependencies     ControlDependency[]  @relation("DependentControl")
+  dependedOnBy     ControlDependency[]  @relation("RequiredControl")
+
+  @@index([framework, clauseRef])
+}
+
+model ControlResponse {
+  id               String        @id @default(cuid())
+  engagementId     String
+  controlId        String
+  phase            Int           @default(3) // 3=gap assessment, 9=internal audit
+  status           ControlStatus @default(NOT_STARTED)
+  auditorRemarks   String?       // Auditor finding text
+  managerRemarks   String?       // Manager review comment
+  partnerRemarks   String?       // Partner comment (visible to all)
+  partnerPrivate   String?       // Partner private note (never exposed to auditor/manager)
+  severity         Severity?
+  notApplicableJustification String?
+  deepTestData     Json?
+  auditorRemarksAiAssisted Boolean   @default(false)
+  auditorRemarksAiAt       DateTime?
+  auditorRemarksAiBy       String?
+  managerRemarksAiAssisted Boolean   @default(false)
+  managerRemarksAiAt       DateTime?
+  updatedBy        String
+  updatedAt        DateTime      @updatedAt
+  createdAt        DateTime      @default(now())
+
+  engagement    Engagement @relation(fields: [engagementId], references: [id])
+  control       Control    @relation(fields: [controlId], references: [id])
+  updatedByUser User       @relation(fields: [updatedBy], references: [id])
+
+  @@unique([engagementId, controlId, phase])
+}
+
+model CopilotAuditLog {
+  id           String   @id @default(cuid())
+  engagementId String
+  userId       String
+  role         String
+  intent       String
+  controlRef   String?
+  targetField  String
+  payloadHash  String
+  accepted     Boolean  @default(false)
+  editedAfter  Boolean  @default(false)
+  timestamp    DateTime @default(now())
+}
+
+model ControlRequirement {
+  id            String    @id @default(cuid())
+  controlId     String
+  engagementId  String
+  itemName      String
+  format        String    // Document/Screenshot/Log/Policy/Configuration
+  status        ReqStatus @default(REQUESTED)
+  autoGenerated Boolean   @default(false)
+  clientNotes   String?
+
+  control Control @relation(fields: [controlId], references: [id])
+}
+
+model TechControlMapping {
+  id           String @id @default(cuid())
+  techCategory String // e.g. 'AWS', 'Tenable', 'CyberArk'
+  controlRef   String
+  controlId    String
+  requiredItem String
+  format       String
+
+  control Control @relation(fields: [controlId], references: [id])
+}
+
+model ControlDependency {
+  id                String @id @default(cuid())
+  controlId         String // The control that has the dependency
+  dependsOnControlId String // The control it depends on
+  reason            String
+
+  control    Control @relation("DependentControl", fields: [controlId], references: [id])
+  dependsOn  Control @relation("RequiredControl", fields: [dependsOnControlId], references: [id])
+}
+
+// ─── Evidence ─────────────────────────────────────────────────────────────────
+
+model Evidence {
+  id           String        @id @default(cuid())
+  engagementId String
+  controlId    String?
+  phase        Int           @default(3)
+  fileName     String
+  filePath     String
+  fileSize     Int           @default(0)
+  uploadedBy   String
+  status       EvidenceStatus @default(PENDING)
+  managerNote  String?
+  createdAt    DateTime      @default(now())
+
+  engagement     Engagement @relation(fields: [engagementId], references: [id])
+  control        Control?   @relation(fields: [controlId], references: [id])
+  uploadedByUser User       @relation(fields: [uploadedBy], references: [id])
+}
+
+// ─── Flags ────────────────────────────────────────────────────────────────────
+
+model Flag {
+  id           String    @id @default(cuid())
+  engagementId String
+  controlId    String?
+  raisedBy     String
+  message      String
+  resolved     Boolean   @default(false)
+  resolvedBy   String?
+  resolvedAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  engagement   Engagement @relation(fields: [engagementId], references: [id])
+  control      Control?   @relation(fields: [controlId], references: [id])
+  raisedByUser User       @relation(fields: [raisedBy], references: [id])
+}
+
+// ─── Phase Approvals ──────────────────────────────────────────────────────────
+
+model PhaseApproval {
+  id           String   @id @default(cuid())
+  engagementId String
+  phase        Int
+  role         PoolRole
+  approvedBy   String
+  approvedAt   DateTime @default(now())
+  remarks      String?
+
+  engagement     Engagement @relation(fields: [engagementId], references: [id])
+  approvedByUser User       @relation(fields: [approvedBy], references: [id])
+}
+
+// ─── Risk Register ────────────────────────────────────────────────────────────
+
+model RiskItem {
+  id                  String        @id @default(cuid())
+  engagementId        String
+  riskType            RiskType
+  riskId              String        // e.g. RSK-001
+  assetOrProcess      String
+  assetType           String?
+  assetOwner          String
+  assetValue          Int           // 1-5
+  threat              String
+  threatCategory      String
+  vulnerability       String
+  existingControls    String
+  likelihoodInherent  Int           // 1-5
+  impactInherent      Int           // 1-5
+  inherentScore       Int           // auto: likelihood * impact
+  treatment           RiskTreatment
+  treatmentAction     String?
+  responsiblePerson   String?
+  targetDate          DateTime?
+  likelihoodResidual  Int?
+  impactResidual      Int?
+  residualScore       Int?
+  riskAccepted        Boolean       @default(false)
+  linkedControls      String[]
+  status              RiskStatus    @default(OPEN)
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  engagement Engagement @relation(fields: [engagementId], references: [id])
+}
+
+// ─── Policy Documents ─────────────────────────────────────────────────────────
+
+model PolicyDocument {
+  id               String       @id @default(cuid())
+  engagementId     String
+  policyName       String
+  mappedControls   String[]
+  owner            String
+  status           PolicyStatus @default(NOT_STARTED)
+  version          String       @default("0.1")
+  content          String?      // Rich text
+  filePath         String?
+  reviewCycle      String       @default("Annual")
+  lastReviewed     DateTime?
+  nextReview       DateTime?
+  managerRemarks   String?
+  partnerApprovedAt DateTime?
+  createdBy        String
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  engagement Engagement @relation(fields: [engagementId], references: [id])
+  createdByUser User    @relation(fields: [createdBy], references: [id])
+}
+
+// ─── NCR / CAPA ───────────────────────────────────────────────────────────────
+
+model NCR {
+  id                String      @id @default(cuid())
+  engagementId      String
+  ncrNumber         String      // e.g. NCR-001
+  controlId         String
+  finding           String
+  severity          NCRSeverity
+  evidence          String
+  rootCause         String?
+  correctiveAction  String?
+  preventiveAction  String?
+  responsiblePerson String?
+  targetDate        DateTime?
+  status            NCRStatus   @default(OPEN)
+  raisedBy          String
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  engagement Engagement @relation(fields: [engagementId], references: [id])
+  raisedByUser User     @relation(fields: [raisedBy], references: [id])
+}
+
+// ─── Knowledge Base ───────────────────────────────────────────────────────────
+
+model KBInsight {
+  id            String   @id @default(cuid())
+  controlId     String
+  gapType       String
+  technique     String
+  firstQuestion String
+  severity      Severity
+  industry      String   @default("General")
+  contributedBy String
+  createdAt     DateTime @default(now())
+
+  control           Control @relation(fields: [controlId], references: [id])
+  contributedByUser User    @relation(fields: [contributedBy], references: [id])
+}
+
+// ─── Client Portal ────────────────────────────────────────────────────────────
+
+model ClientToken {
+  id           String   @id @default(cuid())
+  engagementId String
+  email        String
+  token        String   @unique
+  expiresAt    DateTime
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  engagement Engagement @relation(fields: [engagementId], references: [id])
+}
+
+// ─── Audit Log ────────────────────────────────────────────────────────────────
+
+model AuditLogEntry {
+  id           String   @id @default(cuid())
+  engagementId String?
+  userId       String
+  action       String
+  target       String
+  metadata     Json?
+  timestamp    DateTime @default(now())
+
+  engagement Engagement? @relation(fields: [engagementId], references: [id])
+  user       User        @relation(fields: [userId], references: [id])
+}
+
+// ─── Risk Import Template ─────────────────────────────────────────────────────
+
+model RiskImportTemplate {
+  id           String   @id @default(cuid())
+  engagementId String   @unique
+  columnMap    Json     // { excelHeader: auditosField }
+  lastUsed     DateTime @default(now())
+  uploadCount  Int      @default(1)
+}
